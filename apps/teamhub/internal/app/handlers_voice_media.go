@@ -86,11 +86,11 @@ func (a *App) createVoiceSession(c *gin.Context) {
 				return
 			}
 			accountID := currentPrincipal(c).Session.AccountID
-			speech, err := a.resolveRoomSpeechState(c.Request.Context(), accountID, roomID, sonioxKey != "")
+			speech, err := a.resolveRoomSpeechState(c.Request.Context(), accountID, roomID, purpose, sonioxKey != "")
 			if a.writeVoiceMediaError(c, "resolve voice speech state", err) {
 				return
 			}
-			if speech.ActiveSpeechProvider == "none" || speech.Dispatch == nil || !voice.SupportsCascadedLiveTts(speech.Dispatch.Tts) {
+			if (speech.ActiveSpeechProvider != "local" && speech.ActiveSpeechProvider != "cloud") || speech.Dispatch == nil || !voice.SupportsCascadedLiveTts(speech.Dispatch.Tts) {
 				a.writeVoiceMediaError(c, "resolve cascaded live speech provider", voicemedia.ErrProviderUnavailable)
 				return
 			}
@@ -110,7 +110,7 @@ func (a *App) createVoiceSession(c *gin.Context) {
 					return
 				}
 				accountID := currentPrincipal(c).Session.AccountID
-				speech, err := a.resolveRoomSpeechState(c.Request.Context(), accountID, roomID, sonioxKey != "")
+				speech, err := a.resolveRoomSpeechState(c.Request.Context(), accountID, roomID, purpose, sonioxKey != "")
 				if a.writeVoiceMediaError(c, "resolve voice speech state", err) {
 					return
 				}
@@ -135,7 +135,7 @@ func (a *App) createVoiceSession(c *gin.Context) {
 			return
 		}
 		accountID := currentPrincipal(c).Session.AccountID
-		speech, err := a.resolveRoomSpeechState(c.Request.Context(), accountID, roomID, sonioxKey != "")
+		speech, err := a.resolveRoomSpeechState(c.Request.Context(), accountID, roomID, purpose, sonioxKey != "")
 		if a.writeVoiceMediaError(c, "resolve voice speech state", err) {
 			return
 		}
@@ -160,7 +160,7 @@ func (a *App) createVoiceSession(c *gin.Context) {
 	c.JSON(http.StatusCreated, voice.VoiceSessionModel(session))
 }
 
-func (a *App) resolveRoomSpeechState(ctx context.Context, accountID, roomID string, sonioxConfigured bool) (voice.SpeechResolution, error) {
+func (a *App) resolveRoomSpeechState(ctx context.Context, accountID, roomID string, purpose string, sonioxConfigured bool) (voice.SpeechResolution, error) {
 	if a.resolveRoomSpeech != nil {
 		return a.resolveRoomSpeech(ctx, accountID, roomID, sonioxConfigured)
 	}
@@ -168,7 +168,7 @@ func (a *App) resolveRoomSpeechState(ctx context.Context, accountID, roomID stri
 	if err != nil {
 		return voice.SpeechResolution{}, err
 	}
-	return a.voice.ResolveSpeechState(ctx, accountID, tenantID, actorID, sonioxConfigured, a.voiceLocalSpeech, a.voiceLocalASRURL, time.Now())
+	return a.voice.ResolveSpeechStateForPurpose(ctx, accountID, tenantID, actorID, sonioxConfigured, a.voiceLocalSpeech, a.voiceLocalASRURL, a.customASRConfigured(), purpose, time.Now())
 }
 
 func (a *App) commitVoiceDictationTurn(c *gin.Context) {
